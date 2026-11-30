@@ -1,77 +1,102 @@
 import numpy as np
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 import streamlit as st
 import tensorflow as tf
 
-# Konfigurasi halaman
+# ==========================================
+# KONFIGURASI HALAMAN & MODEL
+# ==========================================
 st.set_page_config(
-    page_title="Klasifikasi Buah Pisang Berbasis CNN", page_icon="🍎", layout="centered"
+    page_title="Klasifikasi Kematangan Buah Pisang Berbasis CNN",
+    page_icon="🍌",
+    layout="centered",
 )
-st.title("Klasifikasi Buah Berbasis CNN")
+
+st.title("Klasifikasi Kematangan Buah Pisang Berbasis CNN")
 st.write(
-    "Unggah gambar buah pisang untuk memprediksi kelasnya menggunakan model yang sudah dilatih."
+    "Drag-and-drop atau pilih gambar buah pada area unggah di bawah untuk"
+    " melihat hasil prediksi kelas dan tingkat probabilitasnya."
 )
 
-# 1. Sesuaikan dengan nama file model tersimpan & ukuran input saat training
-MODEL_PATH = "model_klasifikasi_pisang.keras"
-IMG_SIZE = (200, 200)  # ubah sesuai ukuran (tinggi, lebar) saat training
+MODEL_PATH = "model_klasifikasi_pisang.keras" 
+IMG_SIZE = (200, 200)
 CLASS_NAMES = [
-    "Unripe",
-    "Ripe",
-    "Overripe",
-    "Rotten",
-] 
+    "unripe",
+    "ripe",
+    "overripe",
+    "rotten",
+]  
 
 
-@st.cache_resource
-def load_trained_model(path: str):
-  # Memuat model sekali saja dan menyimpannya di cache agar tidak berulang
-  return tf.keras.models.load_model(path)
+@st.cache_resource(show_spinner="Memuat model CNN...")
+def load_cnn_model(path: str):
+  try:
+    return tf.keras.models.load_model(path), None
+  except Exception as exc:
+    return None, f"Gagal memuat model '{path}': {exc}"
 
 
 def preprocess_image(image: Image.Image, target_size: tuple[int, int]):
-  image = image.convert("RGB").resize(target_size)
-  img_array = np.array(image, dtype=np.float32)
-  # Jika saat training memakai rescale=1./255, aktifkan baris di bawah ini:
-  img_array = img_array / 255.0
-  # Tambahkan dimensi batch: (1, tinggi, lebar, 3)
-  return np.expand_dims(img_array, axis=0)
+  img_rgb = image.convert("RGB")
+  img_resized = img_rgb.resize(target_size, Image.Resampling.BILINEAR)
+  arr = np.asarray(img_resized, dtype=np.float32) / 255.0
+  return np.expand_dims(arr, axis=0)
 
 
-# Muat model (tanpa training/epoch)
-try:
-  model = load_trained_model(MODEL_PATH)
-except Exception as e:
-  st.error(
-      f"Gagal memuat file model '{MODEL_PATH}'. Pastikan file model sudah"
-      f" di-upload ke repository GitHub.\nDetail: {e}"
-  )
+# ==========================================
+# MUAT MODEL
+# ==========================================
+model, model_err = load_cnn_model(MODEL_PATH)
+if model_err is not None or model is None:
+  st.error(model_err or "Model gagal dimuat.")
   st.stop()
 
-# 2. Input gambar dari pengguna
+# ==========================================
+# ANTARMUKA DRAG-AND-DROP CITRA
+# ==========================================
 uploaded_file = st.file_uploader(
-    "Pilih gambar buah pisang", type=["jpg", "jpeg", "png", "webp"]
+    "Drag-and-drop gambar buah pisang ke sini atau klik untuk memilih file",
+    type=["jpg", "jpeg", "png", "webp"],
+    help="Format yang didukung: JPG, JPEG, PNG, WEBP",
 )
 
 if uploaded_file is not None:
-  image = Image.open(uploaded_file)
-  st.image(image, caption="Gambar yang diunggah", use_container_width=True)
+  try:
+    pil_img = Image.open(uploaded_file)
+    pil_img.verify()
+    image = Image.open(uploaded_file)
+  except UnidentifiedImageError:
+    st.error("File yang diunggah bukan gambar yang valid.")
+    st.stop()
+  except Exception as exc:
+    st.error(f"Gagal membaca gambar: {exc}")
+    st.stop()
 
-  if st.button("Prediksi Buah Pisang", type="primary"):
-    with st.spinner("Sedang memproses prediksi..."):
-      input_tensor = preprocess_image(image, IMG_SIZE)
-      preds = model.predict(input_tensor, verbose=0)
+  st.image(
+      image,
+      caption=f"Gambar yang diunggah: {uploaded_file.name}",
+      use_container_width=True,
+  )
 
-      # Tangani output softmax (multi-kelas) maupun sigmoid (2 kelas)
-      probs = preds[0]
-      num_classes = max(len(CLASS_NAMES), len(probs))
+  if st.button("Prediksi Buah", type="primary", use_container_width=True):
+    try:
+      with st.spinner("Sedang memproses prediksi..."):
+        input_tensor = preprocess_image(image, IMG_SIZE)
+        raw_preds = model.predict(input_tensor, verbose=0)
+
+      probs = np.asarray(raw_preds[0], dtype=np.float32)
+      if len(CLASS_NAMES) == 2 and probs.ndim == 1 and probs.size == 1:
+        p_pos = float(np.clip(probs[0], 0.0, 1.0))
+        probs = np.array([1.0 - p_pos, p_pos], dtype=np.float32)
+
+      num_classes = max(len(CLASS_NAMES), probs.size)
       labels = [
-      CLASS_NAMES[i] if i < len(CLASS_NAMES) else f"class_{i}"
-      for i in range(num_classes)
+          CLASS_NAMES[i] if i < len(CLASS_NAMES) else f"class_{i}"
+          for i in range(num_classes)
       ]
       scores = [
-      float(np.clip(probs[i], 0.0, 1.0)) if i < len(probs) else 0.0
-      for i in range(num_classes)
+          float(np.clip(probs[i], 0.0, 1.0)) if i < probs.size else 0.0
+          for i in range(num_classes)
       ]
 
       best_idx = int(np.argmax(scores))
@@ -82,6 +107,11 @@ if uploaded_file is not None:
 
       st.subheader("Probabilitas Tiap Kelas")
       for label, score in zip(labels, scores):
-      pct = score * 100.0
-      st.write(f"- **{label}:** {pct:.2f}%")
-      st.progress(score)
+        pct = score * 100.0
+        st.write(f"- **{label}:** {pct:.2f}%")
+        st.progress(score)
+
+    except ValueError as exc:
+      st.error(f"Ketidaksesuaian dimensi input/model: {exc}")
+    except Exception as exc:
+      st.error(f"Terjadi kesalahan saat prediksi: {exc}")
