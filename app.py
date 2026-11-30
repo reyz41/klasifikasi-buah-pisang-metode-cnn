@@ -47,14 +47,14 @@ except Exception as e:
 
 # 2. Input gambar dari pengguna
 uploaded_file = st.file_uploader(
-    "Pilih gambar buah", type=["jpg", "jpeg", "png", "webp"]
+    "Pilih gambar buah pisang", type=["jpg", "jpeg", "png", "webp"]
 )
 
 if uploaded_file is not None:
   image = Image.open(uploaded_file)
   st.image(image, caption="Gambar yang diunggah", use_container_width=True)
 
-  if st.button("Prediksi Buah", type="primary"):
+  if st.button("Prediksi Buah Pisang", type="primary"):
     with st.spinner("Sedang memproses prediksi..."):
       input_tensor = preprocess_image(image, IMG_SIZE)
       preds = model.predict(input_tensor, verbose=0)
