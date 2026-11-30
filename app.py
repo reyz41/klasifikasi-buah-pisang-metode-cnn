@@ -14,7 +14,7 @@ st.write(
 
 # 1. Sesuaikan dengan nama file model tersimpan & ukuran input saat training
 MODEL_PATH = "model_klasifikasi_pisang.keras"
-IMG_SIZE = (255, 255)  # ubah sesuai ukuran (tinggi, lebar) saat training
+IMG_SIZE = (200, 200)  # ubah sesuai ukuran (tinggi, lebar) saat training
 CLASS_NAMES = [
     "Pisang",
 ]  # ganti sesuai urutan label kelas saat training
