@@ -80,9 +80,8 @@ if uploaded_file is not None:
 
       st.success(f"**Hasil Prediksi:** {best_label} (**{best_pct:.2f}%**)")
 
-# Tampilkan seluruh kelas beserta persentasenya tanpa nomor urutan
-st.subheader("Probabilitas Tiap Kelas")
-for label, score in zip(labels, scores):
-  pct = score * 100.0
-  st.write(f"- **{label}:** {pct:.2f}%")
-  st.progress(score)
+      st.subheader("Probabilitas Tiap Kelas")
+      for label, score in zip(labels, scores):
+      pct = score * 100.0
+      st.write(f"- **{label}:** {pct:.2f}%")
+      st.progress(score)
