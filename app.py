@@ -16,7 +16,10 @@ st.write(
 MODEL_PATH = "model_klasifikasi_pisang.keras"
 IMG_SIZE = (200, 200)  # ubah sesuai ukuran (tinggi, lebar) saat training
 CLASS_NAMES = [
-    "Pisang",
+    "Unripe",
+    "Ripe",
+    "Overripe",
+    "Rotten",
 ]  # ganti sesuai urutan label kelas saat training
 
 
