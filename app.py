@@ -107,9 +107,9 @@ if uploaded_file is not None:
 
       st.subheader("Probabilitas Tiap Kelas")
       for label, score in zip(labels, scores):
-        pct = score * 100.0
-        st.write(f"- **{label}:** {pct:.2f}%")
-        st.progress(score)
+          pct = score * 100.0
+          st.write(f"- **{label}:** {pct:.2f}%")
+          st.progress(score)
 
     except ValueError as exc:
       st.error(f"Ketidaksesuaian dimensi input/model: {exc}")
