@@ -3,4 +3,5 @@ pandas
 numpy
 scikit-learn
 tensorflow
-matplotlib.pyplot
+matplotlib
+seaborn
