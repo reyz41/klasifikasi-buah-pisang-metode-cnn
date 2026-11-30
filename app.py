@@ -20,7 +20,7 @@ CLASS_NAMES = [
     "Ripe",
     "Overripe",
     "Rotten",
-]  # ganti sesuai urutan label kelas saat training
+] 
 
 
 @st.cache_resource
@@ -64,25 +64,25 @@ if uploaded_file is not None:
 
       # Tangani output softmax (multi-kelas) maupun sigmoid (2 kelas)
       probs = preds[0]
-      if len(CLASS_NAMES) == 2 and len(probs) == 1:
-        prob_pos = float(probs[0])
-        probs = np.array([1.0 - prob_pos, prob_pos])
+      num_classes = max(len(CLASS_NAMES), len(probs))
+      labels = [
+      CLASS_NAMES[i] if i < len(CLASS_NAMES) else f"class_{i}"
+      for i in range(num_classes)
+      ]
+      scores = [
+      float(np.clip(probs[i], 0.0, 1.0)) if i < len(probs) else 0.0
+      for i in range(num_classes)
+      ]
 
-      best_idx = int(np.argmax(probs))
-      best_label = (
-          CLASS_NAMES[best_idx]
-          if best_idx < len(CLASS_NAMES)
-          else f"Kelas {best_idx}"
-      )
-      confidence = float(probs[best_idx]) * 100
+      best_idx = int(np.argmax(scores))
+      best_label = labels[best_idx]
+      best_pct = scores[best_idx] * 100.0
 
-      st.success(
-          f"**Hasil Prediksi:** {best_label} (**{confidence:.2f}%**)"
-      )
+      st.success(f"**Hasil Prediksi:** {best_label} (**{best_pct:.2f}%**)")
 
-      # Tampilkan probabilitas tiap kelas
-      st.subheader("Probabilitas Tiap Kelas")
-      for idx, label in enumerate(CLASS_NAMES):
-        score = float(probs[idx]) if idx < len(probs) else 0.0
-        st.write(f"- **{label}**: {score * 100:.2f}%")
-        st.progress(min(max(score, 0.0), 1.0))
+# Tampilkan seluruh kelas beserta persentasenya tanpa nomor urutan
+st.subheader("Probabilitas Tiap Kelas")
+for label, score in zip(labels, scores):
+  pct = score * 100.0
+  st.write(f"- **{label}:** {pct:.2f}%")
+  st.progress(score)
